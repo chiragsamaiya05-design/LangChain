@@ -1,0 +1,65 @@
+from langchain_groq import ChatGroq
+from dotenv import load_dotenv
+from langchain_core.prompts import PromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from pydantic import BaseModel ,Field
+from langchain_core.output_parsers import PydanticOutputParser
+from typing  import Literal
+from langchain_core.runnables import (
+    RunnableLambda,
+    RunnablePassthrough,
+    RunnableParallel,
+    RunnableSequence,
+    RunnableBranch,
+)
+
+load_dotenv()
+
+
+model = ChatGroq(
+    model="llama-3.3-70b-versatile"
+)
+
+class Feedback(BaseModel):
+    sentiment: Literal["positive", "negative"] = Field(
+        description="Sentiment of the feedback"
+    )
+parser2 =PydanticOutputParser(pydantic_object =Feedback)
+
+parser = StrOutputParser()
+
+prompt1 = PromptTemplate(
+    template='Classify the sentiment of the following feedback text into postive or negative \n {feedback} \n {format_instruction}',
+    input_variables=['feedback'],
+    partial_variables={'format_instruction':parser2.get_format_instructions()}
+)
+
+classifier_chain = prompt1   | model | parser2 
+
+prompt2 = PromptTemplate(
+    template='Write an appropriate response to this positive feedback \n {feedback}',
+    input_variables=['feedback']
+)
+
+prompt3 = PromptTemplate(
+    template='Write an appropriate response to this negative feedback \n {feedback}',
+    input_variables=['feedback']
+)
+
+""""branch_chain = RunnableBranch(
+    (condition1,chain1),
+    (condition2,chain2),
+    default chain
+)"""""
+branch_chain = RunnableBranch(
+    (lambda x:x.sentiment == 'positive', prompt2 | model | parser),
+    (lambda x:x.sentiment == 'negative', prompt3 | model | parser),
+    RunnableLambda(lambda x: "could not find sentiment")
+)
+
+chain = classifier_chain | branch_chain
+
+print(chain.invoke({'feedback': 'This is a beautiful phone'}))
+
+chain.get_graph().print_ascii()
+
