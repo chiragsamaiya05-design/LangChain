@@ -17,3 +17,9 @@ __pycache__/
 
 # Salesforce (optional)
 .sfdx/
+
+DocumentLoaders/books/
+DocumentLoaders/*.pdf
+TextSplitters/*.pdf
+
+*tempCodeRunnerFile.py
